@@ -95,12 +95,31 @@ def compile_lean(code: str, timeout: float = 60.0) -> LeanResult:
         except subprocess.TimeoutExpired:
             return LeanResult(False, -1, f"timeout after {timeout:.0f}s", timed_out=True)
         out = (p.stdout + p.stderr).replace(str(f), "Submission.lean").replace(d, ".")
+        out = annotate_errors(out, code)
         return LeanResult(
             ok=p.returncode == 0,
             exit_code=p.returncode,
             output=out.strip(),
             uses_sorry="declaration uses `sorry`" in out or "declaration uses 'sorry'" in out,
         )
+
+
+def annotate_errors(out: str, code: str) -> str:
+    """Show the offending source line under each error, as an editor would.
+
+    Lean's bare `L:C: error: unknown tactic` is hard for small models to act on
+    (they often blame the wrong tactic). Quoting the line removes the guesswork.
+    """
+    lines = code.splitlines()
+    res = []
+    for ln in out.splitlines():
+        res.append(ln)
+        m = re.match(r"Submission\.lean:(\d+):(\d+): error", ln)
+        if m:
+            i = int(m.group(1)) - 1
+            if 0 <= i < len(lines):
+                res.append(f"  --> line {i + 1}: {lines[i].rstrip()}")
+    return "\n".join(res)
 
 
 def strict_check(code: str, header: str, theorem_name: str, statement: str, timeout: float = 60.0) -> LeanResult:

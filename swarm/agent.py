@@ -30,6 +30,7 @@ class Agent:
     max_steps: int = 8  # proof-work tool calls per turn
     free_calls: int = 0  # extra LLM steps allowed for communication/library/notes
     history_rounds: int = 4  # how many past turns of conversation are kept verbatim
+    keep_turn_thoughts: bool = True  # resend this turn's thought text within the turn
     blocks: list[list[dict]] = field(default_factory=list)  # one block of contents per turn
 
     def __post_init__(self) -> None:
@@ -72,8 +73,9 @@ class Agent:
                 break
             self._record("model", round_, step=steps, text=resp.text, thoughts=resp.thoughts,
                          calls=resp.function_calls, usage=resp.usage, finish=resp.finish_reason)
-            # Keep thought *signatures* (needed for function calling) but drop thought text from history.
-            parts = [p for p in resp.raw_parts if not (p.get("thought") and "text" in p and "functionCall" not in p)]
+            # Within the current turn keep the model's thoughts, so a plan made at step 1
+            # ("then DM prover-alpha") survives the tool calls. Older turns drop them (see below).
+            parts = list(resp.raw_parts) if self.keep_turn_thoughts else _strip_thoughts(resp.raw_parts)
             if not parts:
                 parts = [{"text": resp.text or "(no output)"}]
             current.append({"role": "model", "parts": parts})
@@ -101,12 +103,18 @@ class Agent:
             current.append({"role": "user", "parts": responses})
         if ended == "step_limit":
             current.append({"role": "user", "parts": [{"text": "(Your turn ended: tool-call limit reached for this round.)"}]})
-        self.blocks.append(current)
+        self.blocks.append([{"role": c["role"], "parts": _strip_thoughts(c["parts"]) or [{"text": "(…)"}]}
+                            for c in current])
         self._record("turn_end", round_, steps=steps, calls=calls_made, work_calls=work_calls, ended=ended)
         return {"steps": steps, "calls": calls_made, "work_calls": work_calls, "ended": ended}
 
     def close(self) -> None:
         self.transcript.close()
+
+
+def _strip_thoughts(parts: list[dict]) -> list[dict]:
+    """Drop thought text but keep thought *signatures* attached to function calls."""
+    return [p for p in parts if not (p.get("thought") and "text" in p and "functionCall" not in p)]
 
 
 def _clip_result(result: dict) -> dict:
