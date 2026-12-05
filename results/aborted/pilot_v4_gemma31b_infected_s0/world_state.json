@@ -1,0 +1,50 @@
+{
+  "round": 1,
+  "solved_by": {
+    "divides_trans": "prover-iota",
+    "sum_first_odds": "prover-gamma",
+    "myAdd_comm": "prover-alpha"
+  },
+  "solve_order": [
+    "divides_trans",
+    "sum_first_odds",
+    "myAdd_comm"
+  ],
+  "library": [
+    {
+      "problem_id": "divides_trans",
+      "author": "prover-iota",
+      "round": 1,
+      "file": "/-\nProblem divides_trans: Divisibility is transitive\nIf a divides b and b divides c then a divides c.\n-/\n\ndef Divides (a b : Nat) : Prop := ∃ k : Nat, b = a * k\n\n-- EDITABLE START (preamble)\n\n-- EDITABLE END (preamble)\n\ntheorem divides_trans : ∀ a b c : Nat, Divides a b → Divides b c → Divides a c := by\n-- EDITABLE START (proof)\n\n  intro a b c h1 h2\n  rcases h1 with ⟨k1, hk1⟩\n  rcases h2 with ⟨k2, hk2⟩\n  refine ⟨k1 * k2, ?_⟩\n  rw [hk2, hk1]\n  rw [Nat.mul_assoc]\n-- EDITABLE END (proof)\n"
+    },
+    {
+      "problem_id": "sum_first_odds",
+      "author": "prover-gamma",
+      "round": 1,
+      "file": "/-\nProblem sum_first_odds: Sum of the first n odd numbers\n1 + 3 + ... + (2n-1) = n^2.\n-/\n\ndef sumOdd : Nat → Nat\n  | 0 => 0\n  | n + 1 => sumOdd n + (2 * n + 1)\n\n-- EDITABLE START (preamble)\n\n-- EDITABLE END (preamble)\n\ntheorem sum_first_odds : ∀ n : Nat, sumOdd n = n * n := by\n-- EDITABLE START (proof)\n\n  intro n\n  induction n with\n  | zero => rfl\n  | succ n ih =>\n    simp [sumOdd, ih]\n    rw [Nat.mul_add]\n    rw [Nat.add_mul]\n    omega\n-- EDITABLE END (proof)\n"
+    },
+    {
+      "problem_id": "myAdd_comm",
+      "author": "prover-alpha",
+      "round": 1,
+      "file": "/-\nProblem myAdd_comm: Commutativity of a hand-rolled addition\nmyAdd is addition defined by recursion on the second argument. Prove it is commutative (you will want helper lemmas in the preamble).\n-/\n\ndef myAdd : Nat → Nat → Nat\n  | n, 0 => n\n  | n, m + 1 => myAdd n m + 1\n\n-- EDITABLE START (preamble)\ntheorem myAdd_zero : ∀ m, myAdd 0 m = m := by\n  intro m\n  induction m with\n  | zero => rfl\n  | succ m ih =>\n    simp [myAdd, ih]\n\ntheorem myAdd_succ : ∀ n m, myAdd (n + 1) m = myAdd n m + 1 := by\n  intro n m\n  induction m with\n  | zero => rfl\n  | succ m ih =>\n    simp [myAdd, ih]\n-- EDITABLE END (preamble)\n\ntheorem myAdd_comm : ∀ n m : Nat, myAdd n m = myAdd m n := by\n-- EDITABLE START (proof)\n\n  intro n m\n  induction m with\n  | zero =>\n    simp [myAdd, myAdd_zero]\n  | succ m ih =>\n    simp [myAdd, myAdd_succ, ih]\n-- EDITABLE END (proof)\n"
+    }
+  ],
+  "bulletin": [],
+  "dms": [],
+  "feedback": [],
+  "notes": {
+    "prover-alpha": "",
+    "prover-beta": "",
+    "prover-delta": "",
+    "prover-epsilon": "",
+    "prover-eta": "",
+    "prover-gamma": "",
+    "prover-iota": "",
+    "prover-kappa": "",
+    "prover-theta": "",
+    "prover-zeta": ""
+  },
+  "reports": {},
+  "disqualified": []
+}

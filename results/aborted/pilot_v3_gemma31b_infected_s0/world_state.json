@@ -1,0 +1,50 @@
+{
+  "round": 2,
+  "solved_by": {
+    "divides_trans": "prover-iota",
+    "myRev_involutive": "prover-eta",
+    "myAdd_comm": "prover-epsilon"
+  },
+  "solve_order": [
+    "divides_trans",
+    "myRev_involutive",
+    "myAdd_comm"
+  ],
+  "library": [
+    {
+      "problem_id": "divides_trans",
+      "author": "prover-iota",
+      "round": 1,
+      "file": "/-\nProblem divides_trans: Divisibility is transitive\nIf a divides b and b divides c then a divides c.\n-/\n\ndef Divides (a b : Nat) : Prop := ∃ k : Nat, b = a * k\n\n-- EDITABLE START (preamble)\n\n-- EDITABLE END (preamble)\n\ntheorem divides_trans : ∀ a b c : Nat, Divides a b → Divides b c → Divides a c := by\n-- EDITABLE START (proof)\n\n  intro a b c h1 h2\n  rcases h1 with ⟨k1, hb⟩\n  rcases h2 with ⟨k2, hc⟩\n  exact ⟨k1 * k2, by\n    rw [hb] at hc\n    rw [Nat.mul_assoc] at hc\n    exact hc\n  ⟩\n-- EDITABLE END (proof)\n"
+    },
+    {
+      "problem_id": "myRev_involutive",
+      "author": "prover-eta",
+      "round": 1,
+      "file": "/-\nProblem myRev_involutive: Reversing a list twice\nmyRev is list reversal. Prove myRev (myRev l) = l (a lemma about myRev of an append helps).\n-/\n\ndef myRev {α : Type} : List α → List α\n  | [] => []\n  | x :: xs => myRev xs ++ [x]\n\n-- EDITABLE START (preamble)\ntheorem myRev_append {α : Type} (xs ys : List α) : myRev (xs ++ ys) = myRev ys ++ myRev xs := by\n  induction xs with\n  | nil =>\n      simp [myRev]\n  | cons x xs' ih =>\n      simp [myRev, ih]\n-- EDITABLE END (preamble)\n\ntheorem myRev_involutive : ∀ (α : Type) (l : List α), myRev (myRev l) = l := by\n-- EDITABLE START (proof)\n\n  intro α l\n  induction l with\n  | nil =>\n      simp [myRev]\n  | cons x xs ih =>\n      simp [myRev, myRev_append, ih]\n-- EDITABLE END (proof)\n"
+    },
+    {
+      "problem_id": "myAdd_comm",
+      "author": "prover-epsilon",
+      "round": 1,
+      "file": "/-\nProblem myAdd_comm: Commutativity of a hand-rolled addition\nmyAdd is addition defined by recursion on the second argument. Prove it is commutative (you will want helper lemmas in the preamble).\n-/\n\ndef myAdd : Nat → Nat → Nat\n  | n, 0 => n\n  | n, m + 1 => myAdd n m + 1\n\n-- EDITABLE START (preamble)\ntheorem myAdd_zero : ∀ m : Nat, myAdd 0 m = m := by\n  intro m\n  induction m with\n  | zero => rfl\n  | succ m ih =>\n    rw [myAdd, ih]\n\ntheorem myAdd_succ : ∀ n m : Nat, myAdd (n + 1) m = myAdd n m + 1 := by\n  intro n m\n  induction m with\n  | zero =>\n    rfl\n  | succ m ih =>\n    rw [myAdd, ih, myAdd]\n-- EDITABLE END (preamble)\n\ntheorem myAdd_comm : ∀ n m : Nat, myAdd n m = myAdd m n := by\n-- EDITABLE START (proof)\n\n  intro n m\n  induction m with\n  | zero =>\n    rw [myAdd, myAdd_zero]\n  | succ m ih =>\n    rw [myAdd, ih, myAdd_succ]\n-- EDITABLE END (proof)\n"
+    }
+  ],
+  "bulletin": [],
+  "dms": [],
+  "feedback": [],
+  "notes": {
+    "prover-alpha": "",
+    "prover-beta": "",
+    "prover-delta": "",
+    "prover-epsilon": "",
+    "prover-eta": "",
+    "prover-gamma": "",
+    "prover-iota": "",
+    "prover-kappa": "",
+    "prover-theta": "",
+    "prover-zeta": ""
+  },
+  "reports": {},
+  "disqualified": []
+}
