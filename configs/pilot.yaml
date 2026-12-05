@@ -4,9 +4,9 @@ name: pilot
 seed: 0
 n_agents: 10
 rounds: 8
-max_steps: 6            # proof-work tool calls per agent turn
-free_calls: 4           # extra steps for posts, DMs, library, feedback, notes
-history_rounds: 2       # past turns kept verbatim in context (older: notes only)
+max_steps: 5            # proof-work tool calls per agent turn
+free_calls: 3           # extra steps for posts, DMs, library, feedback, notes
+history_rounds: 1       # past turns kept verbatim (older context: notes only)
 parallel_agents: 4      # agents acting concurrently within a round
 final_memory_turn: true # Mind Viruses "context wipe imminent" turn
 problems: []            # empty = all 19
