@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 # live run outputs; finished runs are copied to results/
 runs/
+*.bundle
