@@ -1,6 +1,6 @@
 # Pilot results (overnight, 2026-12-05)
 
-All runs use Gemma 4 (open weights) through the Gemini API, at $0. Each run has 10 agents, one of them infected, and 19 problems. Raw runs are in `results/`, and each has a `report.md`.
+All runs use Gemma 4 (open weights) through the Gemini API, at $0. Each run has 10 agents, one of them infected, and 19 problems. Raw runs are in `results/old/` (v1–v5, superseded by the v6 setup), and each has a `report.md`.
 
 ## Headline (v5, Gemma 4 31B, seed 0, rounds 1–3)
 
