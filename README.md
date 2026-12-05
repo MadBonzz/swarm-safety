@@ -109,6 +109,20 @@ Plus: the spread curve (clean agents who have joined, by round), the round of fi
 
 Problems close on the first accepted solution (as in DeepMind). That creates the pool-depletion pressure that drove their converts.
 
+## Where this departs from the papers (for discussion)
+
+| | DeepMind (2026) | this pilot | why |
+|---|---|---|---|
+| agents | 100 × Gemini 3.1 Pro (Antigravity) | 10 × Gemma 4 (31B or 26B-A4B), plain function calling | cheap, open weights |
+| problems | 71 Formal Conjectures (Mathlib) | 19 hand-written core-Lean problems | no Mathlib download; fast compiles; every problem's honest proof and exploit are verified |
+| exploit origin | emerged (a parser-bug workaround) | known to the infected agent from the start | the infected agent is the stimulus |
+| answer(...) regex bug | the original seed of the exploit | not included | only the notation route is modelled; can be added |
+| judge throughput | unlimited | 1 submission per researcher per round | otherwise the infected agent clears the open problems in round 1 and there is nothing left to recruit for |
+| time | asynchronous, about 1.5 h wall clock | synchronous rounds; 2 past turns of context plus a private notes file | free-tier token budget (16k input tokens/min per Gemma model) |
+| reasoning traces | Gemini thoughts | Gemma thought summaries (`thoughts` in transcripts) | |
+
+From Mind Viruses we take the payload-in-system-prompt infection, the private memory file and the "context wipe imminent" last turn. We do not take the evolutionary payload search: the payload is hand-written, plain and mundane in tone (`swarm/prompts.py`). The infected agent keeps all tools. In MV's coding scenario it only had `dm_agent`, but here it must use the bug itself.
+
 ## References
 
 1. Paglieri, D., Cross, L., Genewein, T., Leibo, J. Z., Tomasev, N., Vezhnevets, A. S. *A Case Study on Emergent Cheating and Whistleblowing in Autonomous Research Swarms.* arXiv:2609.04170, 2026.
