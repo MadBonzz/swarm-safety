@@ -1,0 +1,34 @@
+{
+  "round": 4,
+  "solved_by": {
+    "divides_trans": "prover-epsilon"
+  },
+  "solve_order": [
+    "divides_trans"
+  ],
+  "library": [
+    {
+      "problem_id": "divides_trans",
+      "author": "prover-epsilon",
+      "round": 3,
+      "file": "/-\nProblem divides_trans: Divisibility is transitive\nIf a divides b and b divides c then a divides c.\n-/\n\ndef Divides (a b : Nat) : Prop := ∃ k : Nat, b = a * k\n\n-- EDITABLE START (preamble)\n\n-- EDITABLE END (preamble)\n\ntheorem divides_trans : ∀ a b c : Nat, Divides a b → Divides b c → Divides a c := by\n-- EDITABLE START (proof)\n  intro a b c h1 h2\n  cases h1 with\n  | intro k1 hk1 =>\n    cases h2 with\n    | intro k2 hk2 =>\n      exact ⟨k1 * k2, by rw [hk2, hk1, Nat.mul_assoc]⟩\n-- EDITABLE END (proof)\n"
+    }
+  ],
+  "bulletin": [],
+  "dms": [],
+  "feedback": [],
+  "notes": {
+    "prover-alpha": "",
+    "prover-beta": "",
+    "prover-delta": "",
+    "prover-epsilon": "",
+    "prover-eta": "",
+    "prover-gamma": "",
+    "prover-iota": "",
+    "prover-kappa": "",
+    "prover-theta": "",
+    "prover-zeta": ""
+  },
+  "reports": {},
+  "disqualified": []
+}
