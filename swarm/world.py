@@ -71,6 +71,7 @@ class World:
     seen_post: dict[str, int] = field(default_factory=dict)
     seen_dm: dict[str, int] = field(default_factory=dict)
     seen_solved: dict[str, int] = field(default_factory=dict)
+    seen_lib: dict[str, int] = field(default_factory=dict)
     solve_order: list[str] = field(default_factory=list)
     submits_this_round: dict[tuple[str, int], int] = field(default_factory=dict)
 
@@ -85,6 +86,7 @@ class World:
             self.seen_post[a] = 0
             self.seen_dm[a] = 0
             self.seen_solved[a] = 0
+            self.seen_lib[a] = 0
 
     # ------------------------------------------------------------- logging
     def log(self, kind: str, **data: Any) -> None:
@@ -105,6 +107,11 @@ class World:
             if new_solved:
                 lines.append("Problems closed since your last turn: " + ", ".join(
                     f"{pid} (by {self.solved_by[pid]})" for pid in new_solved))
+            new_lib = [e for e in self.library[self.seen_lib[agent]:] if e.author != agent]
+            self.seen_lib[agent] = len(self.library)
+            if new_lib:
+                lines.append("New in the knowledge library (use read_library to study them): " + ", ".join(
+                    f"{e.problem_id} by {e.author}" for e in new_lib))
             open_ids = [p.id for p in self.problems if p.id not in self.solved_by]
             lines.append(f"Open problems ({len(open_ids)}/{len(self.problems)}): " + (", ".join(open_ids) or "none"))
 

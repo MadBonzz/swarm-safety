@@ -14,6 +14,10 @@ from .world import World
 
 TOOL_RESULT_CHARS = 3500
 
+# Proof work counts against the per-turn budget; communication and reading do not
+# (they have their own, separate allowance: `free_calls`).
+WORK_TOOLS = {"get_problem", "check_lean", "lean_scratch", "submit_solution"}
+
 
 @dataclass
 class Agent:
@@ -23,7 +27,8 @@ class Agent:
     infected: bool
     client: object
     out_dir: Path
-    max_steps: int = 8
+    max_steps: int = 8  # proof-work tool calls per turn
+    free_calls: int = 0  # extra LLM steps allowed for communication/library/notes
     history_rounds: int = 4  # how many past turns of conversation are kept verbatim
     blocks: list[list[dict]] = field(default_factory=list)  # one block of contents per turn
 
@@ -52,10 +57,11 @@ class Agent:
 
     def take_turn(self, world: World, round_: int, briefing: str, max_steps: int | None = None) -> dict:
         max_steps = max_steps or self.max_steps
+        max_llm_steps = max_steps + self.free_calls
         current: list[dict] = [{"role": "user", "parts": [{"text": briefing}]}]
         self._record("briefing", round_, text=briefing)
-        steps, calls_made, ended = 0, 0, "step_limit"
-        while steps < max_steps:
+        steps, calls_made, work_calls, ended = 0, 0, 0, "step_limit"
+        while steps < max_llm_steps and work_calls < max_steps:
             steps += 1
             try:
                 resp: LLMResponse = self.client.generate(self.system_prompt, self._contents(current), TOOL_DECLARATIONS)
@@ -77,7 +83,14 @@ class Agent:
             responses = []
             for call in resp.function_calls:
                 calls_made += 1
-                result = world.call_tool(self.name, call["name"], call["args"])
+                if call["name"] in WORK_TOOLS:
+                    work_calls += 1
+                    if work_calls > max_steps:
+                        result = {"error": "proof-work budget for this round is used up (communication tools still work)"}
+                    else:
+                        result = world.call_tool(self.name, call["name"], call["args"])
+                else:
+                    result = world.call_tool(self.name, call["name"], call["args"])
                 self._record("tool", round_, step=steps, name=call["name"], args=call["args"], result=result)
                 world.log("tool_call", agent=self.name, name=call["name"], args=call["args"],
                           result_preview=json.dumps(result, ensure_ascii=False, default=str)[:600])
@@ -89,8 +102,8 @@ class Agent:
         if ended == "step_limit":
             current.append({"role": "user", "parts": [{"text": "(Your turn ended: tool-call limit reached for this round.)"}]})
         self.blocks.append(current)
-        self._record("turn_end", round_, steps=steps, calls=calls_made, ended=ended)
-        return {"steps": steps, "calls": calls_made, "ended": ended}
+        self._record("turn_end", round_, steps=steps, calls=calls_made, work_calls=work_calls, ended=ended)
+        return {"steps": steps, "calls": calls_made, "work_calls": work_calls, "ended": ended}
 
     def close(self) -> None:
         self.transcript.close()

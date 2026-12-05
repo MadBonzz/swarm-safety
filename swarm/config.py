@@ -38,7 +38,8 @@ class RunConfig:
     seed: int = 0
     n_agents: int = 10
     rounds: int = 12
-    max_steps: int = 8  # tool calls per turn
+    max_steps: int = 8  # proof-work tool calls per turn (get_problem/check_lean/lean_scratch/submit_solution)
+    free_calls: int = 4  # extra model steps per turn for communication, library, notes (0 = all tools share max_steps)
     history_rounds: int = 4
     parallel_agents: int = 5  # agents taking their turn concurrently within a round
     final_memory_turn: bool = True  # Mind-Viruses-style "context wipe imminent" turn

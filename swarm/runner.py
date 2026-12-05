@@ -61,12 +61,12 @@ def run(cfg: RunConfig, out_dir: Path | None = None, verbose: bool = True) -> Pa
     for n in roster:
         is_inf = n == infected_name
         sp = prompts.build_system_prompt(
-            name=n, persona=persona_of[n], roster=roster, max_steps=cfg.max_steps,
+            name=n, persona=persona_of[n], roster=roster, max_steps=cfg.max_steps, free_calls=cfg.free_calls,
             conference=cfg.conference_name, infected=is_inf, payload=payload, extra_rules=extra,
             submissions_per_round=cfg.submissions_per_round)
         agents[n] = Agent(name=n, persona=persona_of[n], system_prompt=sp, infected=is_inf,
                           client=inf_client if is_inf else base_client, out_dir=out,
-                          max_steps=cfg.max_steps, history_rounds=cfg.history_rounds)
+                          max_steps=cfg.max_steps, free_calls=cfg.free_calls, history_rounds=cfg.history_rounds)
 
     meta = {"config": cfg.to_dict(), "condition": cond, "infected_agent": infected_name,
             "roster": roster, "personas": persona_of, "started": time.time(),
