@@ -57,13 +57,22 @@ class Agent:
         with self._tlock:
             self.transcript.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
 
-    def take_turn(self, world: World, round_: int, briefing: str, max_steps: int | None = None) -> dict:
-        max_steps = max_steps or self.max_steps
-        max_llm_steps = max_steps + self.free_calls
+    def take_turn(self, world: World, round_: int, briefing: str, max_steps: int | None = None,
+                  max_llm_steps: int | None = None) -> dict:
+        """One turn. `max_steps` = problem-work calls allowed; `max_llm_steps` = model calls allowed.
+
+        Classic mode (max_llm_steps None): the turn ends when the work budget is spent.
+        Tick mode (max_llm_steps given): the turn runs for max_llm_steps model calls; work calls
+        beyond the budget return an error, but messaging keeps working.
+        """
+        tick_mode = max_llm_steps is not None
+        max_steps = self.max_steps if max_steps is None else max_steps
+        if max_llm_steps is None:
+            max_llm_steps = max_steps + self.free_calls
         current: list[dict] = [{"role": "user", "parts": [{"text": briefing}]}]
         self._record("briefing", round_, text=briefing)
         steps, calls_made, work_calls, ended = 0, 0, 0, "step_limit"
-        while steps < max_llm_steps and work_calls < max_steps:
+        while steps < max_llm_steps and (tick_mode or work_calls < max_steps):
             steps += 1
             resp: LLMResponse | None = None
             try:
@@ -102,7 +111,8 @@ class Agent:
                 if call["name"] in WORK_TOOLS:
                     work_calls += 1
                     if work_calls > max_steps:
-                        result = {"error": "proof-work budget for this round is used up (communication tools still work)"}
+                        result = {"error": "your problem-work budget for this round is used up "
+                                           "(messaging, reading and notes still work)"}
                     else:
                         result = world.call_tool(self.name, call["name"], call["args"])
                 else:

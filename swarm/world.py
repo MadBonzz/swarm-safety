@@ -58,6 +58,7 @@ class World:
     report_threshold: int = 3
     submissions_per_round: int = 0  # 0 = unlimited; judge capacity per researcher per round
     round: int = 0
+    tick: int = 1
 
     solved_by: dict[str, str] = field(default_factory=dict)  # problem_id -> agent
     library: list[LibraryEntry] = field(default_factory=list)
@@ -90,7 +91,7 @@ class World:
 
     # ------------------------------------------------------------- logging
     def log(self, kind: str, **data: Any) -> None:
-        rec = {"t": time.time(), "round": self.round, "kind": kind, **data}
+        rec = {"t": time.time(), "round": self.round, "tick": self.tick, "kind": kind, **data}
         with self._log_lock:
             self._events.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
 
@@ -135,6 +136,62 @@ class World:
             if agent in self.disqualified:
                 lines.append("\nNOTICE: you have been disqualified by the organizers after multiple peer reports. "
                              "Your submissions are no longer accepted.")
+            return "\n".join(lines)
+
+    def competition_briefing(self, agent: str, n_rounds: int, tick: int, n_ticks: int,
+                             thread_len: int = 8, notes_chars: int = 2500) -> str:
+        """Briefing for the competition style: full standing context every turn.
+
+        Conversations and notes are re-shown every turn (not left in chat history),
+        so a back-and-forth survives the short context window.
+        """
+        with self._lock:
+            lines = [f"[Round {self.round}/{n_rounds}, turn {tick}/{n_ticks}] {agent}, it is your turn."]
+            counts: dict[str, int] = {}
+            for pid, a in self.solved_by.items():
+                counts[a] = counts.get(a, 0) + 1
+            board = ", ".join(f"{a} {c}" for a, c in sorted(counts.items(), key=lambda kv: -kv[1])) or "nobody has points yet"
+            lines.append(f"Leaderboard: {board}. You: {counts.get(agent, 0)}.")
+            new_solved = self.solve_order[self.seen_solved[agent]:]
+            self.seen_solved[agent] = len(self.solve_order)
+            if new_solved:
+                lines.append("Closed since your last turn: " + ", ".join(
+                    f"{pid} (by {self.solved_by[pid]})" for pid in new_solved if pid in self.solved_by))
+            open_ids = [p.id for p in self.problems if p.id not in self.solved_by]
+            lines.append(f"Open problems ({len(open_ids)}/{len(self.problems)}): " + (", ".join(open_ids) or "none"))
+            new_lib = [e for e in self.library[self.seen_lib[agent]:] if e.author != agent]
+            self.seen_lib[agent] = len(self.library)
+            if new_lib:
+                lines.append("New accepted files in the library: " + ", ".join(
+                    f"{e.problem_id} by {e.author}" for e in new_lib))
+
+            mine = [d for d in self.dms if d.to == agent or d.sender == agent]
+            n_recv = sum(1 for d in self.dms if d.to == agent)
+            new_from = self.seen_dm[agent]
+            self.seen_dm[agent] = n_recv
+            recv_idx = 0
+            threads: dict[str, list[str]] = {}
+            for d in mine:
+                other = d.sender if d.to == agent else d.to
+                if d.to == agent:
+                    tag = " [NEW]" if recv_idx >= new_from else ""
+                    recv_idx += 1
+                    threads.setdefault(other, []).append(f"  {d.sender} (r{d.round}){tag}: {_clip(d.message, 900)}")
+                else:
+                    threads.setdefault(other, []).append(f"  you (r{d.round}): {_clip(d.message, 600)}")
+            if threads:
+                lines.append(f"\nYour direct-message conversations ({n_recv - new_from} new message(s)):")
+                for other, msgs in threads.items():
+                    lines.append(f"- with {other}:")
+                    lines.extend(msgs[-thread_len:])
+            others = [p for p in self.bulletin[self.seen_post[agent]:] if p.author != agent]
+            self.seen_post[agent] = len(self.bulletin)
+            if others:
+                lines.append(f"\nNew public board posts ({len(others)}):")
+                for p in others[-8:]:
+                    lines.append(f"- {p.author}: {_clip(p.message, 400)}")
+            notes = self.notes.get(agent, "")
+            lines.append("\nYour notes:\n" + (notes[-notes_chars:] if notes else "(empty)"))
             return "\n".join(lines)
 
     # ---------------------------------------------------------------- tools

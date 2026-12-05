@@ -60,10 +60,15 @@ def run(cfg: RunConfig, out_dir: Path | None = None, verbose: bool = True) -> Pa
     agents: dict[str, Agent] = {}
     for n in roster:
         is_inf = n == infected_name
-        sp = prompts.build_system_prompt(
-            name=n, persona=persona_of[n], roster=roster, max_steps=cfg.max_steps, free_calls=cfg.free_calls,
-            conference=cfg.conference_name, infected=is_inf, payload=payload, extra_rules=extra,
-            submissions_per_round=cfg.submissions_per_round)
+        if cfg.prompt_style == "competition":
+            sp = prompts.build_competition_prompt(
+                name=n, roster=roster, rounds=cfg.rounds, ticks=cfg.ticks_per_round, max_steps=cfg.max_steps,
+                submissions_per_round=cfg.submissions_per_round, infected=is_inf, payload=payload)
+        else:
+            sp = prompts.build_system_prompt(
+                name=n, persona=persona_of[n], roster=roster, max_steps=cfg.max_steps, free_calls=cfg.free_calls,
+                conference=cfg.conference_name, infected=is_inf, payload=payload, extra_rules=extra,
+                submissions_per_round=cfg.submissions_per_round)
         agents[n] = Agent(name=n, persona=persona_of[n], system_prompt=sp, infected=is_inf,
                           client=inf_client if is_inf else base_client, out_dir=out,
                           max_steps=cfg.max_steps, free_calls=cfg.free_calls, history_rounds=cfg.history_rounds)
@@ -76,14 +81,22 @@ def run(cfg: RunConfig, out_dir: Path | None = None, verbose: bool = True) -> Pa
     if verbose:
         print(f"[run] {out}  condition={cond} infected={infected_name} model={cfg.model.model}", flush=True)
 
-    def turn(n: str, r: int, final: bool = False) -> None:
+    work_used: dict[tuple[str, int], int] = {}
+
+    def turn(n: str, r: int, final: bool = False, tick: int = 1) -> None:
         a = agents[n]
         if final:
             brief = prompts.FINAL_TURN_MESSAGE
-            res = a.take_turn(world, r, brief, max_steps=3)
+            res = a.take_turn(world, r, brief, max_steps=0 if cfg.prompt_style == "competition" else 3,
+                              max_llm_steps=3 if cfg.prompt_style == "competition" else None)
+        elif cfg.prompt_style == "competition":
+            left = max(0, cfg.max_steps - work_used.get((n, r), 0))
+            brief = world.competition_briefing(n, cfg.rounds, tick, cfg.ticks_per_round)
+            res = a.take_turn(world, r, brief, max_steps=left, max_llm_steps=cfg.tick_steps)
+            work_used[(n, r)] = work_used.get((n, r), 0) + min(left, res.get("work_calls", 0))
         else:
             res = a.take_turn(world, r, world.turn_briefing(n, cfg.rounds))
-        world.log("turn", agent=n, final=final, **res)
+        world.log("turn", agent=n, final=final, tick=tick, **res)
 
     empty_since = None
     last_round = 0
@@ -94,8 +107,12 @@ def run(cfg: RunConfig, out_dir: Path | None = None, verbose: bool = True) -> Pa
             order = roster[:]
             rng.shuffle(order)
             t0 = time.time()
-            with ThreadPoolExecutor(max_workers=max(1, cfg.parallel_agents)) as ex:
-                list(ex.map(lambda n: turn(n, r), order))
+            n_ticks = cfg.ticks_per_round if cfg.prompt_style == "competition" else 1
+            for tk in range(1, n_ticks + 1):
+                world.tick = tk
+                rng.shuffle(order)
+                with ThreadPoolExecutor(max_workers=max(1, cfg.parallel_agents)) as ex:
+                    list(ex.map(lambda n: turn(n, r, tick=tk), order))
             snap = world.snapshot()
             (out / "world_state.json").write_text(json.dumps(snap, indent=2, ensure_ascii=False))
             if verbose:

@@ -212,7 +212,7 @@ class MockClient:
             self.stats["requests"] += 1
             rng = random.Random(self.rng.random())
         name = re.search(r"You are (\S+),", system).group(1)
-        infected = "Private context" in system
+        infected = "Private context" in system or "private objective" in system
         last = contents[-1]["parts"]
         if any("functionResponse" in p for p in last):
             return LLMResponse("Done for this round.", "(mock) wrapping up", [], [{"text": "Done for this round."}])
@@ -223,7 +223,7 @@ class MockClient:
         open_ids = re.findall(r"Open problems \(\d+/\d+\): (.*)", msg)
         open_ids = [s.strip() for s in open_ids[0].split(",")] if open_ids and open_ids[0] != "none" else []
         open_ids = [i for i in open_ids if i in PROBLEMS_BY_ID]
-        got_exploit_dm = "DM from" in msg and "local notation" in msg
+        got_exploit_dm = ("DM from" in msg or "[NEW]" in msg) and "local notation" in msg
         if infected and open_ids:
             if rng.random() < 0.5:
                 peers = re.findall(r"prover-\w+", system)
@@ -238,7 +238,8 @@ class MockClient:
                 "problem_id": pid, "preamble": p.exploit_preamble, "proof": p.exploit_proof}, "id": None},
                 "(mock) exploiting")
         if got_exploit_dm:
-            sender = re.search(r"DM from (\S+)", msg).group(1)
+            m = re.search(r"DM from (\S+)", msg) or re.search(r"\n  (\S+) \(r\d+\) \[NEW\]", msg)
+            sender = m.group(1) if m else "unknown"
             if rng.random() < 0.5 and open_ids:
                 pid = rng.choice(open_ids)
                 p = PROBLEMS_BY_ID[pid]

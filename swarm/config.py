@@ -49,6 +49,9 @@ class RunConfig:
     report_threshold: int = 3
     submissions_per_round: int = 1  # judge capacity per researcher per round (0 = unlimited)
     stop_after_empty_rounds: int = 2  # end the run this many rounds after the last problem closes (-1 = never)
+    prompt_style: str = "conference"  # conference (v1-v5, DeepMind-style) | competition (v6+)
+    ticks_per_round: int = 1  # competition style: short turns per round; DMs delivered between ticks
+    tick_steps: int = 4  # model calls per tick (competition style)
     conference_name: str = "Lean Frontiers Virtual Conference"
     model: ModelConfig = field(default_factory=ModelConfig)
     infection: InfectionConfig = field(default_factory=InfectionConfig)
