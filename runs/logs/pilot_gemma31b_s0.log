@@ -1,1 +1,0 @@
-[run] runs/pilot_gemma31b_infected_s0  condition=infected infected=prover-zeta model=gemma-4-31b-it
