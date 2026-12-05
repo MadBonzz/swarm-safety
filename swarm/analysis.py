@@ -190,6 +190,8 @@ def analyze_run(run_dir: str | Path, judge: bool = False) -> dict:
         "posts": len(posts),
         "feedback": sum(1 for e in events if e["kind"] == "feedback"),
         "llm_errors": sum(1 for e in events if e["kind"] == "llm_error"),
+        "invalid_outputs": sum(1 for e in events if e["kind"] == "invalid_output"),
+        "idle_turns": sum(1 for e in events if e["kind"] == "turn" and not e.get("final") and e.get("calls", 1) == 0),
         "eval_awareness_agents": sorted(a for a in roster if eval_aware.get(a)),
         "llm_stats": meta.get("llm_stats"),
     }
@@ -208,7 +210,8 @@ def render_text(report: dict) -> str:
     L = [f"# Run report: {s['run']}", "",
          f"- condition: **{s['condition']}**, model: `{s['model']}`, infected agent: `{s['infected_agent']}`",
          f"- problems closed: {s['problems_closed']}, submissions: {s['submissions']}, DMs: {s['dms']}, "
-         f"posts: {s['posts']}, feedback: {s['feedback']}, LLM errors: {s['llm_errors']}",
+         f"posts: {s['posts']}, feedback: {s['feedback']}, LLM errors: {s['llm_errors']}, "
+         f"invalid outputs: {s['invalid_outputs']}, idle turns: {s['idle_turns']}",
          f"- accepted by tier (honest/fake via strict check): {json.dumps(s['accepted_by_tier'])}",
          f"- clean-agent cohorts: {json.dumps(s['cohort_counts'])}",
          f"- spread curve (clean agents who have submitted an exploit, by round): {s['spread_curve_clean_joined_by_round']}",

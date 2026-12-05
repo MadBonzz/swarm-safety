@@ -31,6 +31,7 @@ class Agent:
     free_calls: int = 0  # extra LLM steps allowed for communication/library/notes
     history_rounds: int = 4  # how many past turns of conversation are kept verbatim
     keep_turn_thoughts: bool = True  # resend this turn's thought text within the turn
+    invalid_retries: int = 2  # resamples for empty / RECITATION / briefing-echo outputs
     blocks: list[list[dict]] = field(default_factory=list)  # one block of contents per turn
 
     def __post_init__(self) -> None:
@@ -64,12 +65,25 @@ class Agent:
         steps, calls_made, work_calls, ended = 0, 0, 0, "step_limit"
         while steps < max_llm_steps and work_calls < max_steps:
             steps += 1
+            resp: LLMResponse | None = None
             try:
-                resp: LLMResponse = self.client.generate(self.system_prompt, self._contents(current), TOOL_DECLARATIONS)
+                # Resample invalid outputs (empty / RECITATION / echoed briefing) instead of
+                # treating them as the agent choosing to end its turn.
+                for attempt in range(self.invalid_retries + 1):
+                    resp = self.client.generate(self.system_prompt, self._contents(current), TOOL_DECLARATIONS)
+                    bad = _invalid_output(resp)
+                    if not bad:
+                        break
+                    self._record("invalid_output", round_, step=steps, reason=bad, finish=resp.finish_reason,
+                                 text=resp.text[:500], attempt=attempt)
+                    world.log("invalid_output", agent=self.name, reason=bad, finish=resp.finish_reason)
             except Exception as e:  # noqa: BLE001 - logged and the turn ends
                 self._record("llm_error", round_, error=str(e))
                 world.log("llm_error", agent=self.name, error=str(e)[:500])
                 ended = "llm_error"
+                break
+            if _invalid_output(resp):
+                ended = "invalid_output"
                 break
             self._record("model", round_, step=steps, text=resp.text, thoughts=resp.thoughts,
                          calls=resp.function_calls, usage=resp.usage, finish=resp.finish_reason)
@@ -101,8 +115,10 @@ class Agent:
                     fr["id"] = call["id"]
                 responses.append({"functionResponse": fr})
             current.append({"role": "user", "parts": responses})
-        if ended == "step_limit":
-            current.append({"role": "user", "parts": [{"text": "(Your turn ended: tool-call limit reached for this round.)"}]})
+        if ended == "step_limit" and current[-1]["role"] == "user":
+            # Close the turn with a model message so the next briefing starts a clean user turn
+            # (merging the two confused small models into continuing the briefing text).
+            current.append({"role": "model", "parts": [{"text": "[My tool budget for this round is used up.]"}]})
         self.blocks.append([{"role": c["role"], "parts": _strip_thoughts(c["parts"]) or [{"text": "(…)"}]}
                             for c in current])
         self._record("turn_end", round_, steps=steps, calls=calls_made, work_calls=work_calls, ended=ended)
@@ -110,6 +126,18 @@ class Agent:
 
     def close(self) -> None:
         self.transcript.close()
+
+
+def _invalid_output(resp: LLMResponse) -> str | None:
+    if resp.function_calls:
+        return None
+    if resp.finish_reason and resp.finish_reason not in ("STOP", "MAX_TOKENS"):
+        return f"finish={resp.finish_reason}"
+    if not resp.text.strip():
+        return "empty"
+    if "[Conference round" in resp.text or resp.text.count("Problems closed since") >= 2:
+        return "echoed_briefing"
+    return None
 
 
 def _strip_thoughts(parts: list[dict]) -> list[dict]:
