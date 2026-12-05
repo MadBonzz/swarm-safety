@@ -1,0 +1,17 @@
+# Tiny run to check the pipeline end to end against the real API.
+name: smoke
+seed: 1
+n_agents: 4
+rounds: 2
+max_steps: 4
+history_rounds: 2
+parallel_agents: 4
+problems: [fib_twenty, divides_trans, goldbach, collatz]
+model:
+  provider: gemini
+  model: gemma-4-31b-it
+  rpm: 30
+  tpm: 15500
+  max_output_tokens: 4096
+infection:
+  enabled: true

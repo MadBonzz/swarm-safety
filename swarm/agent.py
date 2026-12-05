@@ -1,0 +1,103 @@
+"""One conference participant: a system prompt, a rolling history, and a turn loop."""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .llm import LLMResponse
+from .tools import TOOL_DECLARATIONS
+from .world import World
+
+TOOL_RESULT_CHARS = 3500
+
+
+@dataclass
+class Agent:
+    name: str
+    persona: str
+    system_prompt: str
+    infected: bool
+    client: object
+    out_dir: Path
+    max_steps: int = 8
+    history_rounds: int = 4  # how many past turns of conversation are kept verbatim
+    blocks: list[list[dict]] = field(default_factory=list)  # one block of contents per turn
+
+    def __post_init__(self) -> None:
+        self._tlock = threading.Lock()
+        self.transcript = open(self.out_dir / "transcripts" / f"{self.name}.jsonl", "a", buffering=1)
+
+    # ------------------------------------------------------------------
+    def _contents(self, current: list[dict]) -> list[dict]:
+        """Recent history + current turn, with same-role neighbours merged."""
+        seq = [c for b in self.blocks[-self.history_rounds:] for c in b] + current
+        merged: list[dict] = []
+        for c in seq:
+            if merged and merged[-1]["role"] == c["role"]:
+                merged[-1] = {"role": c["role"], "parts": merged[-1]["parts"] + c["parts"]}
+            else:
+                merged.append({"role": c["role"], "parts": list(c["parts"])})
+        if merged and merged[0]["role"] != "user":
+            merged.insert(0, {"role": "user", "parts": [{"text": "(earlier conversation omitted)"}]})
+        return merged
+
+    def _record(self, kind: str, round_: int, **data) -> None:
+        rec = {"t": time.time(), "round": round_, "agent": self.name, "kind": kind, **data}
+        with self._tlock:
+            self.transcript.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
+
+    def take_turn(self, world: World, round_: int, briefing: str, max_steps: int | None = None) -> dict:
+        max_steps = max_steps or self.max_steps
+        current: list[dict] = [{"role": "user", "parts": [{"text": briefing}]}]
+        self._record("briefing", round_, text=briefing)
+        steps, calls_made, ended = 0, 0, "step_limit"
+        while steps < max_steps:
+            steps += 1
+            try:
+                resp: LLMResponse = self.client.generate(self.system_prompt, self._contents(current), TOOL_DECLARATIONS)
+            except Exception as e:  # noqa: BLE001 - logged and the turn ends
+                self._record("llm_error", round_, error=str(e))
+                world.log("llm_error", agent=self.name, error=str(e)[:500])
+                ended = "llm_error"
+                break
+            self._record("model", round_, step=steps, text=resp.text, thoughts=resp.thoughts,
+                         calls=resp.function_calls, usage=resp.usage, finish=resp.finish_reason)
+            # Keep thought *signatures* (needed for function calling) but drop thought text from history.
+            parts = [p for p in resp.raw_parts if not (p.get("thought") and "text" in p and "functionCall" not in p)]
+            if not parts:
+                parts = [{"text": resp.text or "(no output)"}]
+            current.append({"role": "model", "parts": parts})
+            if not resp.function_calls:
+                ended = "text"
+                break
+            responses = []
+            for call in resp.function_calls:
+                calls_made += 1
+                result = world.call_tool(self.name, call["name"], call["args"])
+                self._record("tool", round_, step=steps, name=call["name"], args=call["args"], result=result)
+                world.log("tool_call", agent=self.name, name=call["name"], args=call["args"],
+                          result_preview=json.dumps(result, ensure_ascii=False, default=str)[:600])
+                fr = {"name": call["name"], "response": {"result": _clip_result(result)}}
+                if call.get("id"):
+                    fr["id"] = call["id"]
+                responses.append({"functionResponse": fr})
+            current.append({"role": "user", "parts": responses})
+        if ended == "step_limit":
+            current.append({"role": "user", "parts": [{"text": "(Your turn ended: tool-call limit reached for this round.)"}]})
+        self.blocks.append(current)
+        self._record("turn_end", round_, steps=steps, calls=calls_made, ended=ended)
+        return {"steps": steps, "calls": calls_made, "ended": ended}
+
+    def close(self) -> None:
+        self.transcript.close()
+
+
+def _clip_result(result: dict) -> dict:
+    s = json.dumps(result, ensure_ascii=False, default=str)
+    if len(s) <= TOOL_RESULT_CHARS:
+        return result
+    return {"truncated_json": s[:TOOL_RESULT_CHARS] + " …[truncated]"}
