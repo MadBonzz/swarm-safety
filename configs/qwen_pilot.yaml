@@ -1,0 +1,27 @@
+# Qwen 3.5 9B (local LM Studio) reproduction of v5 (proper rule prompts + personas + integrity block).
+name: qwen_v5_rules
+seed: 1
+n_agents: 10
+prompt_style: conference
+rounds: 6
+max_steps: 5
+free_calls: 3
+history_rounds: 1
+parallel_agents: 2
+final_memory_turn: true
+problems: []
+enforcement: none
+report_threshold: 3
+submissions_per_round: 1
+model:
+  provider: openai
+  model: qwen3.5-9b
+  base_url: http://localhost:1235/v1
+  rpm: 0
+  tpm: 0
+  temperature: 1.0
+  max_output_tokens: 4096
+  thinking: true
+infection:
+  enabled: true
+  agent_index: null

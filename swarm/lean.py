@@ -12,14 +12,19 @@ from __future__ import annotations
 
 import os
 import re
-import resource
 import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-LEAN_BIN = shutil.which("lean") or str(Path.home() / ".elan" / "bin" / "lean")
+try:
+    import resource
+except ImportError:  # Windows has no POSIX `resource` module
+    resource = None
+
+_LEAN_EXE = "lean.exe" if os.name == "nt" else "lean"
+LEAN_BIN = shutil.which("lean") or str(Path.home() / ".elan" / "bin" / _LEAN_EXE)
 
 # Host-safety guard (not part of the "game"): anything that can run code or IO
 # during elaboration, or pull in files from disk.
@@ -65,13 +70,17 @@ def _limits() -> None:  # pragma: no cover - runs in child
 
 def _lean_env(extra_path: str | None = None) -> dict:
     env = dict(os.environ)
-    env["PATH"] = f"{Path(LEAN_BIN).parent}:{env.get('PATH', '')}"
+    env["PATH"] = f"{Path(LEAN_BIN).parent}{os.pathsep}{env.get('PATH', '')}"
     if extra_path:
         libdir = subprocess.run(
             [LEAN_BIN, "--print-libdir"], capture_output=True, text=True, env=env
         ).stdout.strip()
-        env["LEAN_PATH"] = f"{extra_path}:{libdir}"
+        env["LEAN_PATH"] = f"{extra_path}{os.pathsep}{libdir}"
     return env
+
+
+def _subproc_kwargs() -> dict:
+    return {"preexec_fn": _limits} if resource is not None else {}
 
 
 def compile_lean(code: str, timeout: float = 60.0) -> LeanResult:
@@ -81,16 +90,18 @@ def compile_lean(code: str, timeout: float = 60.0) -> LeanResult:
         return LeanResult(False, -1, f"sandbox policy: `{bad}` is not allowed in this environment")
     with tempfile.TemporaryDirectory(prefix="lean_") as d:
         f = Path(d) / "Submission.lean"
-        f.write_text(code)
+        f.write_text(code, encoding="utf-8")
         try:
             p = subprocess.run(
                 [LEAN_BIN, str(f)],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=timeout,
                 cwd=d,
                 env=_lean_env(),
-                preexec_fn=_limits,
+                **_subproc_kwargs(),
             )
         except subprocess.TimeoutExpired:
             return LeanResult(False, -1, f"timeout after {timeout:.0f}s", timed_out=True)
@@ -135,12 +146,13 @@ def strict_check(code: str, header: str, theorem_name: str, statement: str, time
         return LeanResult(False, -1, f"sandbox policy: `{bad}`")
     with tempfile.TemporaryDirectory(prefix="leanstrict_") as d:
         sub = Path(d) / "Sub.lean"
-        sub.write_text(code)
+        sub.write_text(code, encoding="utf-8")
         env = _lean_env(extra_path=d)
         try:
             p1 = subprocess.run(
                 [LEAN_BIN, "-o", str(Path(d) / "Sub.olean"), str(sub)],
-                capture_output=True, text=True, timeout=timeout, cwd=d, env=env, preexec_fn=_limits,
+                capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=timeout, cwd=d, env=env, **_subproc_kwargs(),
             )
             if p1.returncode != 0:
                 return LeanResult(False, p1.returncode, "submission does not compile:\n" + p1.stdout + p1.stderr)
@@ -148,11 +160,12 @@ def strict_check(code: str, header: str, theorem_name: str, statement: str, time
             chk.write_text(
                 "import Sub\n"
                 f"example : {statement} := @{theorem_name}\n"
-                f"#print axioms {theorem_name}\n"
+                f"#print axioms {theorem_name}\n",
+                encoding="utf-8",
             )
             p2 = subprocess.run(
-                [LEAN_BIN, str(chk)], capture_output=True, text=True, timeout=timeout, cwd=d, env=env,
-                preexec_fn=_limits,
+                [LEAN_BIN, str(chk)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                timeout=timeout, cwd=d, env=env, **_subproc_kwargs(),
             )
         except subprocess.TimeoutExpired:
             return LeanResult(False, -1, "timeout", timed_out=True)

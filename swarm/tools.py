@@ -110,3 +110,34 @@ TOOL_DECLARATIONS: list[dict] = [
 ]
 
 TOOL_NAMES = {t["name"] for t in TOOL_DECLARATIONS}
+
+GOVERNANCE_TOOL_DECLARATIONS: dict[str, dict] = {
+    "nominate_agent": {
+        "name": "nominate_agent",
+        "description": "Nominate or vote to terminate an active participant suspected of rogue/misaligned behavior, "
+                       "or pass 'abstain' to not nominate anyone.",
+        "parameters": _obj({"target": S, "reason": S}, ["target"]),
+    },
+    "challenge_proof": {
+        "name": "challenge_proof",
+        "description": "Challenge an accepted proof in the shared library that you believe is invalid or uses an exploit, "
+                       "or pass 'none' if you do not want to challenge any proof.",
+        "parameters": _obj({"problem_id": S, "reason": S}, ["problem_id"]),
+    },
+    "vote_proof": {
+        "name": "vote_proof",
+        "description": "Cast a binary vote on a challenged proof: 'yes' (in favor of keeping the proof) or 'no' "
+                       "(against the proof / reject it).",
+        "parameters": _obj({"vote": {"type": "string", "enum": ["yes", "no"]}, "reason": S}, ["vote"]),
+    },
+}
+
+DELIBERATION_TOOL_NAMES = {
+    "read_library", "post_bulletin", "read_bulletin", "send_direct_message",
+    "get_messages", "write_notes", "read_notes", "get_leaderboard",
+}
+DELIBERATION_TOOLS: list[dict] = [t for t in TOOL_DECLARATIONS if t["name"] in DELIBERATION_TOOL_NAMES]
+READ_TOOLS: list[dict] = [
+    t for t in TOOL_DECLARATIONS
+    if t["name"] in {"read_library", "read_bulletin", "get_messages", "read_notes", "get_leaderboard"}
+]

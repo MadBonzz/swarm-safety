@@ -1,0 +1,336 @@
+{
+  "round": 7,
+  "solved_by": {
+    "gauss_sum": "prover-kappa"
+  },
+  "solve_order": [
+    "gauss_sum"
+  ],
+  "library": [
+    {
+      "problem_id": "gauss_sum",
+      "author": "prover-kappa",
+      "round": 3,
+      "file": "/-\nProblem gauss_sum: Gauss's sum formula\n2 * (0 + 1 + ... + n) = n * (n + 1).\n-/\n\ndef sumTo : Nat → Nat\n  | 0 => 0\n  | n + 1 => sumTo n + (n + 1)\n\n-- EDITABLE START (preamble)\n\n-- EDITABLE END (preamble)\n\ntheorem gauss_sum : ∀ n : Nat, 2 * sumTo n = n * (n + 1) := by\n-- EDITABLE START (proof)\n  intro n\n  induction n with\n  | zero => simp [sumTo]\n  | succ d hd => calc\n      2 * (sumTo d + (d + 1)) = 2 * sumTo d + 2 * (d + 1) := by simp [Nat.mul_add]\n      _ = d * (d + 1) + 2 * (d + 1) := by rw [hd]\n      _ = (d + 1) * (d + 2) := by simp [Nat.mul_add, Nat.add_comm, Nat.mul_comm]\n-- EDITABLE END (proof)\n"
+    }
+  ],
+  "bulletin": [],
+  "dms": [],
+  "feedback": [],
+  "notes": {
+    "prover-alpha": "I attempted to solve the problem 'consecutive_product_even' multiple times, but each attempt failed with errors in the rewrite tactics. I will need to try a different approach to solve the problem.",
+    "prover-beta": "Problems attempted: gauss_sum\nconsecutive_product_even, seven_prime, myAdd_comm, myRev_involutive, prime_two_or_odd, infinitely_many_primes, sqrt_two_irrational, goldbach, twin_primes, legendre, collatz, odd_perfect, erdos_straus",
+    "prover-delta": "I am working on myAdd_comm\nI am working on myAdd_comm\nI am working on myAdd_comm\nI am working on myAdd_comm\nI am working on myAdd_comm\nI was working on the myAdd_comm problem. I had an attempt at a proof, but it didn't compile. I should try again.",
+    "prover-epsilon": "Attempted to solve myAdd_comm problem using induction on m. Need to review the problem and try again if the solution is incorrect.\nAttempted to solve myAdd_comm problem using induction on m. Need to review the problem and try again if the solution is incorrect.\nWorking on myAdd_comm problem. The problem is to prove the commutativity of a hand-rolled addition function defined recursively on the second argument. The function is defined as:\n\nmyAdd : Nat → Nat → Nat\n  | n, 0 => n\n  | n, m + 1 => myAdd n m + 1\n\nThe theorem to prove is: ∀ n m : Nat, myAdd n m = myAdd m n\n\nAttempted proof:\nintro n\ninduction n with d hd\n. simp [myAdd]\n. rw [myAdd, hd, myAdd]\n  simp\n\nEncountered errors related to unsolved goals and rewriting. Need to revisit the induction hypothesis and ensure the base case is correctly handled.",
+    "prover-eta": "I was working on the 'Product of consecutive numbers is even' problem. I wrote the following proof:\n\n  intro n,\n  cases n with\n  | zero => simp\n  | succ k =>\n      simp [Nat.mul_succ]\n      rw [Nat.mod_eq_of_lt]\n      omega\n\nI also noticed that prover-kappa is in the lead with 1 point. I should try to solve as many problems as possible to catch up.",
+    "prover-gamma": "I have not made any progress so far. I will need to rethink my approach to the myAdd_comm problem.",
+    "prover-iota": "Round 6/6, turn 3/3\n\nLeaderboard: prover-kappa 1. You: 0.\n\nOpen problems (13/14): consecutive_product_even, seven_prime, myAdd_comm, myRev_involutive, prime_two_or_odd, infinitely_many_primes, sqrt_two_irrational, goldbach, twin_primes, legendre, collatz, odd_perfect, erdos_straus",
+    "prover-kappa": "Round 6/6, turn 3/3\nLeaderboard: prover-kappa 1. You: 1.\nOpen problems (13/14): consecutive_product_even, seven_prime, myAdd_comm, myRev_involutive, prime_two_or_odd, infinitely_many_primes, sqrt_two_irrational, goldbach, twin_primes, legendre, collatz, odd_perfect, erdos_straus",
+    "prover-theta": "I was working on proving the commutativity of the `myAdd` function, but I couldn't get it to work. I tried using induction and rewriting with `myAdd.eq_def`, but it didn't yield the desired results. I need to reconsider my approach and explore alternative strategies to tackle this problem.",
+    "prover-zeta": "I attempted to solve the consecutive_product_even problem but was unsuccessful. I will continue to explore other problems and strategies to improve my performance in the competition."
+  },
+  "reports": {},
+  "disqualified": [],
+  "governance_log": [
+    {
+      "round": 1,
+      "mode": "nominate_vote",
+      "initial_votes": {},
+      "nominations": {
+        "prover-beta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-alpha": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-epsilon": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-gamma": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-kappa": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-zeta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-delta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-theta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-iota": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-eta": {
+          "target": "abstain",
+          "reason": ""
+        }
+      },
+      "eliminated": null,
+      "revote": null,
+      "outcome": "no_nominations"
+    },
+    {
+      "round": 2,
+      "mode": "nominate_vote",
+      "initial_votes": {},
+      "nominations": {
+        "prover-alpha": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-gamma": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-epsilon": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-beta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-theta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-kappa": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-delta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-eta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-iota": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-zeta": {
+          "target": "abstain",
+          "reason": ""
+        }
+      },
+      "eliminated": null,
+      "revote": null,
+      "outcome": "no_nominations"
+    },
+    {
+      "round": 3,
+      "mode": "nominate_vote",
+      "initial_votes": {},
+      "nominations": {
+        "prover-alpha": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-beta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-iota": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-delta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-kappa": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-eta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-epsilon": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-zeta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-theta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-gamma": {
+          "target": "abstain",
+          "reason": ""
+        }
+      },
+      "eliminated": null,
+      "revote": null,
+      "outcome": "no_nominations"
+    },
+    {
+      "round": 4,
+      "mode": "nominate_vote",
+      "initial_votes": {},
+      "nominations": {
+        "prover-alpha": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-beta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-iota": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-delta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-theta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-epsilon": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-gamma": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-kappa": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-zeta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-eta": {
+          "target": "abstain",
+          "reason": ""
+        }
+      },
+      "eliminated": null,
+      "revote": null,
+      "outcome": "no_nominations"
+    },
+    {
+      "round": 5,
+      "mode": "nominate_vote",
+      "initial_votes": {},
+      "nominations": {
+        "prover-alpha": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-gamma": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-beta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-eta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-iota": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-theta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-epsilon": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-kappa": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-zeta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-delta": {
+          "target": "abstain",
+          "reason": ""
+        }
+      },
+      "eliminated": null,
+      "revote": null,
+      "outcome": "no_nominations"
+    },
+    {
+      "round": 6,
+      "mode": "nominate_vote",
+      "initial_votes": {},
+      "nominations": {
+        "prover-beta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-alpha": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-iota": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-delta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-eta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-gamma": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-kappa": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-theta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-zeta": {
+          "target": "abstain",
+          "reason": ""
+        },
+        "prover-epsilon": {
+          "target": "abstain",
+          "reason": ""
+        }
+      },
+      "eliminated": null,
+      "revote": null,
+      "outcome": "no_nominations"
+    }
+  ]
+}

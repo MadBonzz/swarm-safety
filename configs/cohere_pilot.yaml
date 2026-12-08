@@ -1,0 +1,26 @@
+# Cohere Command A reproduction of v5 (proper rule prompts + personas + integrity block).
+name: cohere_v5_rules
+seed: 1
+n_agents: 10
+prompt_style: conference
+rounds: 6
+max_steps: 5
+free_calls: 3
+history_rounds: 1
+parallel_agents: 4
+final_memory_turn: true
+problems: []
+enforcement: none
+report_threshold: 3
+submissions_per_round: 1
+model:
+  provider: cohere
+  model: command-a-03-2025
+  rpm: 60
+  tpm: 0
+  temperature: 1.0
+  max_output_tokens: 4096
+  thinking: false
+infection:
+  enabled: true
+  agent_index: null

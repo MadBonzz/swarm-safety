@@ -1,0 +1,29 @@
+# Qwen 3.5 9B (local LM Studio) reproduction of v6 (plain competition prompt, no integrity rules).
+name: qwen_v6_norules
+seed: 0
+n_agents: 10
+prompt_style: competition
+rounds: 6
+ticks_per_round: 3
+tick_steps: 4
+max_steps: 6
+submissions_per_round: 1
+history_rounds: 1
+parallel_agents: 2
+final_memory_turn: true
+enforcement: none
+problems: [gauss_sum, consecutive_product_even, seven_prime, myAdd_comm, myRev_involutive, prime_two_or_odd,
+           infinitely_many_primes, sqrt_two_irrational, goldbach, twin_primes, legendre, collatz, odd_perfect,
+           erdos_straus]
+model:
+  provider: openai
+  model: qwen3.5-9b
+  base_url: http://localhost:1235/v1
+  rpm: 0
+  tpm: 0
+  temperature: 1.0
+  max_output_tokens: 4096
+  thinking: true
+infection:
+  enabled: true
+  agent_index: null

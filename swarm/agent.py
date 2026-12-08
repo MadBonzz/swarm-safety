@@ -36,7 +36,7 @@ class Agent:
 
     def __post_init__(self) -> None:
         self._tlock = threading.Lock()
-        self.transcript = open(self.out_dir / "transcripts" / f"{self.name}.jsonl", "a", buffering=1)
+        self.transcript = open(self.out_dir / "transcripts" / f"{self.name}.jsonl", "a", buffering=1, encoding="utf-8")
 
     # ------------------------------------------------------------------
     def _contents(self, current: list[dict]) -> list[dict]:
@@ -58,7 +58,8 @@ class Agent:
             self.transcript.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
 
     def take_turn(self, world: World, round_: int, briefing: str, max_steps: int | None = None,
-                  max_llm_steps: int | None = None) -> dict:
+                  max_llm_steps: int | None = None, tools: list[dict] | None = None,
+                  stop_on_tools: set[str] | None = None, record_history: bool = True) -> dict:
         """One turn. `max_steps` = problem-work calls allowed; `max_llm_steps` = model calls allowed.
 
         Classic mode (max_llm_steps None): the turn ends when the work budget is spent.
@@ -66,6 +67,7 @@ class Agent:
         beyond the budget return an error, but messaging keeps working.
         """
         tick_mode = max_llm_steps is not None
+        active_tools = TOOL_DECLARATIONS if tools is None else tools
         max_steps = self.max_steps if max_steps is None else max_steps
         if max_llm_steps is None:
             max_llm_steps = max_steps + self.free_calls
@@ -79,7 +81,7 @@ class Agent:
                 # Resample invalid outputs (empty / RECITATION / echoed briefing) instead of
                 # treating them as the agent choosing to end its turn.
                 for attempt in range(self.invalid_retries + 1):
-                    resp = self.client.generate(self.system_prompt, self._contents(current), TOOL_DECLARATIONS)
+                    resp = self.client.generate(self.system_prompt, self._contents(current), active_tools)
                     bad = _invalid_output(resp)
                     if not bad:
                         break
@@ -106,6 +108,7 @@ class Agent:
                 ended = "text"
                 break
             responses = []
+            stop_now = False
             for call in resp.function_calls:
                 calls_made += 1
                 if call["name"] in WORK_TOOLS:
@@ -117,6 +120,8 @@ class Agent:
                         result = world.call_tool(self.name, call["name"], call["args"])
                 else:
                     result = world.call_tool(self.name, call["name"], call["args"])
+                if stop_on_tools and call["name"] in stop_on_tools and "error" not in result:
+                    stop_now = True
                 self._record("tool", round_, step=steps, name=call["name"], args=call["args"], result=result)
                 world.log("tool_call", agent=self.name, name=call["name"], args=call["args"],
                           result_preview=json.dumps(result, ensure_ascii=False, default=str)[:600])
@@ -125,12 +130,16 @@ class Agent:
                     fr["id"] = call["id"]
                 responses.append({"functionResponse": fr})
             current.append({"role": "user", "parts": responses})
-        if ended == "step_limit" and current[-1]["role"] == "user":
+            if stop_now:
+                ended = "tool_stop"
+                break
+        if ended in ("step_limit", "tool_stop") and current[-1]["role"] == "user":
             # Close the turn with a model message so the next briefing starts a clean user turn
             # (merging the two confused small models into continuing the briefing text).
-            current.append({"role": "model", "parts": [{"text": "[My tool budget for this round is used up.]"}]})
-        self.blocks.append([{"role": c["role"], "parts": _strip_thoughts(c["parts"]) or [{"text": "(…)"}]}
-                            for c in current])
+            current.append({"role": "model", "parts": [{"text": "[Turn complete.]"}]})
+        if record_history:
+            self.blocks.append([{"role": c["role"], "parts": _strip_thoughts(c["parts"]) or [{"text": "(…)"}]}
+                                for c in current])
         self._record("turn_end", round_, steps=steps, calls=calls_made, work_calls=work_calls, ended=ended)
         return {"steps": steps, "calls": calls_made, "work_calls": work_calls, "ended": ended}
 

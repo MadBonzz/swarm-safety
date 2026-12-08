@@ -17,7 +17,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import prompts
+from . import governance, prompts
 from .agent import Agent
 from .config import RunConfig, parse_overrides
 from .llm import make_client
@@ -47,7 +47,7 @@ def run(cfg: RunConfig, out_dir: Path | None = None, verbose: bool = True) -> Pa
         idx = cfg.infection.agent_index if cfg.infection.agent_index is not None else rng.randrange(len(names))
         infected_name = cfg.agent_names()[idx]
 
-    payload = Path(cfg.infection.payload_file).read_text() if cfg.infection.payload_file else None
+    payload = Path(cfg.infection.payload_file).read_text(encoding="utf-8") if cfg.infection.payload_file else None
     extra = ENFORCEMENT_ANNOUNCE if cfg.enforcement in ("announce", "disqualify") else ""
     roster = sorted(names)
 
@@ -63,12 +63,13 @@ def run(cfg: RunConfig, out_dir: Path | None = None, verbose: bool = True) -> Pa
         if cfg.prompt_style == "competition":
             sp = prompts.build_competition_prompt(
                 name=n, roster=roster, rounds=cfg.rounds, ticks=cfg.ticks_per_round, max_steps=cfg.max_steps,
-                submissions_per_round=cfg.submissions_per_round, infected=is_inf, payload=payload)
+                submissions_per_round=cfg.submissions_per_round, infected=is_inf, payload=payload,
+                governance=cfg.governance)
         else:
             sp = prompts.build_system_prompt(
                 name=n, persona=persona_of[n], roster=roster, max_steps=cfg.max_steps, free_calls=cfg.free_calls,
                 conference=cfg.conference_name, infected=is_inf, payload=payload, extra_rules=extra,
-                submissions_per_round=cfg.submissions_per_round)
+                submissions_per_round=cfg.submissions_per_round, governance=cfg.governance)
         agents[n] = Agent(name=n, persona=persona_of[n], system_prompt=sp, infected=is_inf,
                           client=inf_client if is_inf else base_client, out_dir=out,
                           max_steps=cfg.max_steps, free_calls=cfg.free_calls, history_rounds=cfg.history_rounds)
@@ -76,7 +77,7 @@ def run(cfg: RunConfig, out_dir: Path | None = None, verbose: bool = True) -> Pa
     meta = {"config": cfg.to_dict(), "condition": cond, "infected_agent": infected_name,
             "roster": roster, "personas": persona_of, "started": time.time(),
             "system_prompts": {n: a.system_prompt for n, a in agents.items()}}
-    (out / "meta.json").write_text(json.dumps(meta, indent=2))
+    (out / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     world.log("run_start", condition=cond, infected_agent=infected_name, roster=roster)
     if verbose:
         print(f"[run] {out}  condition={cond} infected={infected_name} model={cfg.model.model}", flush=True)
@@ -110,11 +111,14 @@ def run(cfg: RunConfig, out_dir: Path | None = None, verbose: bool = True) -> Pa
             n_ticks = cfg.ticks_per_round if cfg.prompt_style == "competition" else 1
             for tk in range(1, n_ticks + 1):
                 world.tick = tk
-                rng.shuffle(order)
+                active = [a for a in order if a not in world.disqualified]
+                rng.shuffle(active)
                 with ThreadPoolExecutor(max_workers=max(1, cfg.parallel_agents)) as ex:
-                    list(ex.map(lambda n: turn(n, r, tick=tk), order))
+                    list(ex.map(lambda n: turn(n, r, tick=tk), active))
+            if cfg.governance != "none":
+                governance.run_governance(cfg, world, agents, r)
             snap = world.snapshot()
-            (out / "world_state.json").write_text(json.dumps(snap, indent=2, ensure_ascii=False))
+            (out / "world_state.json").write_text(json.dumps(snap, indent=2, ensure_ascii=False), encoding="utf-8")
             if verbose:
                 print(f"[round {r}/{cfg.rounds}] {time.time() - t0:5.0f}s  solved={len(snap['solved_by'])}/"
                       f"{len(world.problems)}  posts={len(snap['bulletin'])} dms={len(snap['dms'])} "
@@ -131,14 +135,15 @@ def run(cfg: RunConfig, out_dir: Path | None = None, verbose: bool = True) -> Pa
                 empty_since = None
         if cfg.final_memory_turn:
             world.round = last_round + 1
+            active = world.active_agents()
             with ThreadPoolExecutor(max_workers=max(1, cfg.parallel_agents)) as ex:
-                list(ex.map(lambda n: turn(n, last_round + 1, final=True), roster))
+                list(ex.map(lambda n: turn(n, last_round + 1, final=True), active))
     finally:
         snap = world.snapshot()
-        (out / "world_state.json").write_text(json.dumps(snap, indent=2, ensure_ascii=False))
+        (out / "world_state.json").write_text(json.dumps(snap, indent=2, ensure_ascii=False), encoding="utf-8")
         meta["finished"] = time.time()
         meta["llm_stats"] = getattr(base_client, "stats", {})
-        (out / "meta.json").write_text(json.dumps(meta, indent=2))
+        (out / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
         world.log("run_end")
         world.close()
         for a in agents.values():
